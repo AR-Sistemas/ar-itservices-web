@@ -114,7 +114,67 @@ export const Route = createFileRoute("/aviso/$avisoId")({
     };
   },
   component: AvisoPage,
+  notFoundComponent: AvisoNoDisponible,
 });
+
+/** Búsqueda inexistente, cubierta o cerrada: el 404 sigue siendo real (SEO), pero explica qué pasó en vez de la pantalla genérica. */
+function AvisoNoDisponible() {
+  const { lang } = useLang();
+  const c = getContent(lang);
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-background px-5">
+      <meta name="robots" content="noindex" />
+      <div className="max-w-md text-center">
+        <h1 className="text-2xl font-bold tracking-tight">{c.careers.unavailableHeading}</h1>
+        <p className="mt-3 text-sm text-muted-foreground">{c.careers.unavailableBody}</p>
+        <Link
+          to="/trabaja-con-nosotros"
+          className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+        >
+          {c.careers.unavailableCta}
+        </Link>
+      </div>
+    </main>
+  );
+}
+
+/** Copia el enlace directo al aviso (para compartirlo, por ejemplo en LinkedIn). */
+function CopyLinkButton({
+  url,
+  label,
+  doneLabel,
+  failedLabel,
+}: {
+  url: string;
+  label: string;
+  doneLabel: string;
+  failedLabel: string;
+}) {
+  const [estado, setEstado] = useState<"idle" | "ok" | "error">("idle");
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setEstado("ok");
+    } catch {
+      setEstado("error");
+    }
+    window.setTimeout(() => setEstado("idle"), 3000);
+  };
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => void copiar()}
+        className="inline-flex cursor-pointer rounded-full border border-white/15 px-6 py-3.5 text-sm font-semibold text-foreground transition-colors hover:border-white/30"
+      >
+        {label}
+      </button>
+      <span role="status" aria-live="polite" className="text-xs text-muted-foreground">
+        {estado === "ok" ? doneLabel : estado === "error" ? failedLabel : ""}
+      </span>
+    </>
+  );
+}
 
 function AvisoPage() {
   const { lang, setLang } = useLang();
@@ -254,7 +314,7 @@ function AvisoPage() {
               </div>
             )}
 
-            <div className="mt-8">
+            <div className="mt-8 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => openContact({ avisoId: aviso.id, puesto: aviso.nombre_posicion })}
@@ -262,6 +322,12 @@ function AvisoPage() {
               >
                 {c.careers.positionCtaLabel}
               </button>
+              <CopyLinkButton
+                url={`https://ar-itservices.com/aviso/${aviso.id}`}
+                label={c.careers.copyLinkLabel}
+                doneLabel={c.careers.copyLinkDone}
+                failedLabel={c.careers.copyLinkFailed}
+              />
             </div>
           </AnimatedContent>
 

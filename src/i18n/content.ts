@@ -127,6 +127,7 @@ export type SiteContent = {
     requiredNote: string;
     fields: {
       name: string;
+      lastName: string;
       email: string;
       phone: string;
       company: string;
@@ -134,6 +135,19 @@ export type SiteContent = {
       position: string;
       resume: string;
       message: string;
+      country: string;
+      countryPlaceholder: string;
+      province: string;
+      city: string;
+      linkedin: string;
+      consent: string;
+    };
+    /** Errores de la postulación (el servidor valida de nuevo todo lo que frena el formulario). */
+    applicationErrors: {
+      invalid: string;
+      unavailable: string;
+      cvRequired: string;
+      tooMany: string;
     };
     projectOptions: string[];
     submit: string;
@@ -209,6 +223,9 @@ export type SiteContent = {
     emptyBody: string;
     applyCta: string;
     positionCtaLabel: string;
+    copyLinkLabel: string;
+    copyLinkDone: string;
+    copyLinkFailed: string;
     applySubmitLabel: string;
     mustHaveLabel: string;
     niceToHaveLabel: string;
@@ -238,6 +255,9 @@ export type SiteContent = {
     refreshLabel: string;
     errorHeading: string;
     errorBody: string;
+    unavailableHeading: string;
+    unavailableBody: string;
+    unavailableCta: string;
     vacancyOne: string;
     vacancyMany: string;
     publishedLabel: string;
@@ -464,6 +484,7 @@ const ES: SiteContent = {
     },
     fields: {
       name: "Nombre",
+      lastName: "Apellido",
       email: "Email",
       phone: "Teléfono",
       company: "Empresa",
@@ -471,6 +492,19 @@ const ES: SiteContent = {
       position: "Puesto de interés",
       resume: "Currículum (PDF o Word)",
       message: "Mensaje",
+      country: "País",
+      countryPlaceholder: "Elegí tu país",
+      province: "Provincia / estado",
+      city: "Localidad",
+      linkedin: "LinkedIn (opcional)",
+      consent:
+        "Acepto que AR IT Services guarde mis datos y mi CV para procesos de selección actuales y futuros.",
+    },
+    applicationErrors: {
+      invalid: "Revisá los datos: hay campos obligatorios sin completar o con formato inválido.",
+      unavailable: "Esta búsqueda ya no está disponible. Mirá las otras búsquedas abiertas.",
+      cvRequired: "Adjuntá tu CV en PDF o Word (.docx), de hasta 4 MB.",
+      tooMany: "Recibimos muchos envíos desde tu conexión. Probá de nuevo más tarde.",
     },
     projectOptions: ["Desarrollo web/mobile", "Data & BI", "Staffing / equipo dedicado", "Otro"],
     submit: "Enviar consulta",
@@ -832,6 +866,9 @@ const ES: SiteContent = {
       "Pero eso cambia seguido. Dejanos tu perfil y te tenemos en cuenta apenas abramos una posición que matchee.",
     applyCta: "Dejanos tu CV",
     positionCtaLabel: "Postularme",
+    copyLinkLabel: "Copiar enlace",
+    copyLinkDone: "Enlace copiado",
+    copyLinkFailed: "No se pudo copiar. Copialo desde la barra del navegador.",
     applySubmitLabel: "Enviar postulación",
     mustHaveLabel: "¿Qué buscamos?",
     niceToHaveLabel: "Valoramos",
@@ -852,6 +889,10 @@ const ES: SiteContent = {
     errorHeading: "No pudimos cargar las búsquedas",
     errorBody:
       "Estamos teniendo problemas para conectarnos con el sistema de búsquedas. Probá de nuevo en un momento.",
+    unavailableHeading: "Esta búsqueda ya no está disponible",
+    unavailableBody:
+      "Puede que se haya cubierto o que el enlace sea incorrecto. Mirá las demás búsquedas abiertas o dejanos tu CV y te tenemos en cuenta.",
+    unavailableCta: "Ver búsquedas abiertas",
     vacancyOne: "1 vacante disponible",
     vacancyMany: "vacantes disponibles",
     publishedLabel: "Publicada",
@@ -1078,7 +1119,8 @@ const EN: SiteContent = {
       general: "Other inquiry",
     },
     fields: {
-      name: "Name",
+      name: "First name",
+      lastName: "Last name",
       email: "Email",
       phone: "Phone",
       company: "Company",
@@ -1086,6 +1128,19 @@ const EN: SiteContent = {
       position: "Position of interest",
       resume: "Resume (PDF or Word)",
       message: "Message",
+      country: "Country",
+      countryPlaceholder: "Select your country",
+      province: "State / province",
+      city: "City",
+      linkedin: "LinkedIn (optional)",
+      consent:
+        "I agree that AR IT Services stores my data and CV for current and future selection processes.",
+    },
+    applicationErrors: {
+      invalid: "Please check your details: some required fields are missing or invalid.",
+      unavailable: "This position is no longer available. Take a look at the other open roles.",
+      cvRequired: "Attach your CV as PDF or Word (.docx), up to 4 MB.",
+      tooMany: "We received many submissions from your connection. Please try again later.",
     },
     projectOptions: ["Web/mobile development", "Data & BI", "Staffing / dedicated team", "Other"],
     submit: "Send inquiry",
@@ -1436,6 +1491,9 @@ const EN: SiteContent = {
       "That changes often. Send us your profile and we'll reach out when something matches.",
     applyCta: "Send us your CV",
     positionCtaLabel: "Apply",
+    copyLinkLabel: "Copy link",
+    copyLinkDone: "Link copied",
+    copyLinkFailed: "Could not copy. Copy it from the address bar.",
     applySubmitLabel: "Send application",
     mustHaveLabel: "What we're looking for",
     niceToHaveLabel: "Nice to have",
@@ -1455,6 +1513,10 @@ const EN: SiteContent = {
     refreshLabel: "Retry",
     errorHeading: "We couldn't load the positions",
     errorBody: "We're having trouble reaching our recruiting system. Please try again in a moment.",
+    unavailableHeading: "This position is no longer available",
+    unavailableBody:
+      "It may have been filled, or the link may be wrong. Browse our other open positions or send us your CV and we'll keep you in mind.",
+    unavailableCta: "See open positions",
     vacancyOne: "1 opening available",
     vacancyMany: "openings available",
     publishedLabel: "Posted",

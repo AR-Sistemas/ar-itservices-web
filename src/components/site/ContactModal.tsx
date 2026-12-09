@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { RequiredMark } from "./RequiredMark";
+import { PAISES_POSTULACION } from "@/lib/paises";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useServerFn } from "@tanstack/react-start";
 import { X } from "lucide-react";
@@ -105,7 +106,16 @@ function ContactModal({ options, onClose }: { options: OpenContactOptions; onClo
       .catch((err) => {
         console.error(err);
         setSending(false);
-        toast.error(c.contact.error);
+        const code = err instanceof Error ? err.message : "";
+        toast.error(
+          code === "aviso_no_disponible"
+            ? c.contact.applicationErrors.unavailable
+            : code === "demasiados_envios"
+              ? c.contact.applicationErrors.tooMany
+              : code === "postulacion_invalida"
+                ? c.contact.applicationErrors.invalid
+                : c.contact.error,
+        );
       });
   };
 
@@ -229,8 +239,17 @@ function ContactModal({ options, onClose }: { options: OpenContactOptions; onClo
                   name="nombre"
                   type="text"
                   required
-                  autoComplete="name"
-                  placeholder={es ? "Tu nombre completo" : "Your full name"}
+                  maxLength={80}
+                  autoComplete={type === "postulante" ? "given-name" : "name"}
+                  placeholder={
+                    type === "postulante"
+                      ? es
+                        ? "Tu nombre"
+                        : "Your first name"
+                      : es
+                        ? "Tu nombre completo"
+                        : "Your full name"
+                  }
                   className={INPUT}
                 />
               </div>
@@ -294,8 +313,24 @@ function ContactModal({ options, onClose }: { options: OpenContactOptions; onClo
 
               {type === "postulante" && (
                 <>
-                  {/* Teléfono y puesto: una columna cada uno (con aviso el puesto viaja fijo y el teléfono ocupa todo el ancho). */}
-                  <div className={locked ? "sm:col-span-2" : undefined}>
+                  {/* Estos campos son obligatorios para que la ficha que se crea en AR Recruiting quede
+                      completa y consistente (el servidor los valida de nuevo). */}
+                  <div>
+                    <label htmlFor="cm-apellido" className="text-sm font-medium">
+                      {f.lastName} <RequiredMark />
+                    </label>
+                    <input
+                      id="cm-apellido"
+                      name="apellido"
+                      type="text"
+                      required
+                      maxLength={80}
+                      autoComplete="family-name"
+                      placeholder={es ? "Tu apellido" : "Your last name"}
+                      className={INPUT}
+                    />
+                  </div>
+                  <div>
                     <label htmlFor="cm-telefono" className="text-sm font-medium">
                       {f.phone} <RequiredMark />
                     </label>
@@ -304,15 +339,83 @@ function ContactModal({ options, onClose }: { options: OpenContactOptions; onClo
                       name="telefono"
                       type="tel"
                       required
+                      minLength={6}
+                      maxLength={40}
+                      pattern="[+\(\)\-.\s\d]{6,40}"
                       autoComplete="tel"
                       placeholder="+54 9 351 123 4567"
+                      className={INPUT}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="cm-pais" className="text-sm font-medium">
+                      {f.country} <RequiredMark />
+                    </label>
+                    <select
+                      id="cm-pais"
+                      name="pais"
+                      required
+                      defaultValue=""
+                      autoComplete="country-name"
+                      className={INPUT}
+                    >
+                      <option value="" disabled>
+                        {f.countryPlaceholder}
+                      </option>
+                      {PAISES_POSTULACION.map((pais) => (
+                        <option key={pais} value={pais}>
+                          {pais}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="cm-provincia" className="text-sm font-medium">
+                      {f.province}
+                    </label>
+                    <input
+                      id="cm-provincia"
+                      name="provincia"
+                      type="text"
+                      maxLength={80}
+                      autoComplete="address-level1"
+                      placeholder={es ? "Ej.: Córdoba" : "e.g. California"}
+                      className={INPUT}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="cm-localidad" className="text-sm font-medium">
+                      {f.city}
+                    </label>
+                    <input
+                      id="cm-localidad"
+                      name="localidad"
+                      type="text"
+                      maxLength={80}
+                      autoComplete="address-level2"
+                      placeholder={es ? "Ej.: Córdoba capital" : "e.g. San Francisco"}
+                      className={INPUT}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="cm-linkedin" className="text-sm font-medium">
+                      {f.linkedin}
+                    </label>
+                    <input
+                      id="cm-linkedin"
+                      name="linkedin"
+                      type="text"
+                      maxLength={300}
+                      inputMode="url"
+                      autoComplete="url"
+                      placeholder="https://www.linkedin.com/in/usuario"
                       className={INPUT}
                     />
                   </div>
                   {/* Con aviso el puesto es el de la búsqueda y viaja fijo; sin aviso
                       (postulación espontánea) se escribe a mano. */}
                   {!locked && (
-                    <div>
+                    <div className="sm:col-span-2">
                       <label htmlFor="cm-puesto" className="text-sm font-medium">
                         {f.position} <RequiredMark />
                       </label>
@@ -321,6 +424,7 @@ function ContactModal({ options, onClose }: { options: OpenContactOptions; onClo
                         name="puesto"
                         type="text"
                         required
+                        maxLength={160}
                         placeholder={
                           es ? "Ej.: Desarrollador/a Full Stack" : "e.g. Full Stack Developer"
                         }
@@ -331,15 +435,19 @@ function ContactModal({ options, onClose }: { options: OpenContactOptions; onClo
                   {locked && <input type="hidden" name="puesto" value={options.puesto} />}
                   <div className="sm:col-span-2">
                     <label htmlFor="cm-cv" className="text-sm font-medium">
-                      {f.resume}
+                      {f.resume} <RequiredMark />
                     </label>
                     <input
                       id="cm-cv"
                       name="cv"
                       type="file"
-                      accept=".pdf,.doc,.docx"
+                      required
+                      accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                       className="mt-2 w-full rounded-lg border border-input bg-card px-4 py-2.5 text-sm file:mr-4 file:rounded-full file:border-0 file:bg-primary file:px-4 file:py-2 file:text-xs file:font-semibold file:text-primary-foreground"
                     />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {c.contact.applicationErrors.cvRequired}
+                    </p>
                   </div>
                 </>
               )}
@@ -398,6 +506,38 @@ function ContactModal({ options, onClose }: { options: OpenContactOptions; onClo
                   className={`${INPUT} min-h-36 resize-y`}
                 />
               </div>
+              {type === "postulante" && (
+                <label className="flex cursor-pointer items-start gap-3 text-sm sm:col-span-2">
+                  {/* Casilla propia (rojo con tilde blanca) en lugar de la del navegador; el input real sigue
+                      presente (accesible por teclado y con validación `required`). */}
+                  <input
+                    type="checkbox"
+                    name="consentimiento"
+                    value="true"
+                    required
+                    className="peer sr-only"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-white/30 bg-card text-transparent transition-colors peer-checked:border-primary peer-checked:bg-primary peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-primary/60 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      className="h-3.5 w-3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M3 8.5l3.2 3.2L13 4.8" />
+                    </svg>
+                  </span>
+                  <span>
+                    {f.consent} <RequiredMark />
+                  </span>
+                </label>
+              )}
               <p className="text-xs text-muted-foreground sm:col-span-2">
                 {c.contact.requiredNote}
               </p>
