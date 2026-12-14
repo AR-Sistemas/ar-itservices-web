@@ -8,7 +8,7 @@ import {
   type AvisoDetalle,
 } from "@/lib/avisos.server";
 import { AnimatedContent } from "@/components/site/AnimatedContent";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useContactModal } from "@/components/site/ContactModal";
 import { FloatingNav } from "@/components/site/FloatingNav";
 import { IsoBadge } from "@/components/site/IsoBadge";
@@ -68,6 +68,11 @@ function jobPosting(aviso: AvisoDetalle, url: string) {
 }
 
 export const Route = createFileRoute("/aviso/$avisoId")({
+  // `?postular=1` es el enlace para compartir (LinkedIn, etc.): abre el aviso con el formulario ya desplegado.
+  validateSearch: (search: Record<string, unknown>): { postular?: true } =>
+    search["postular"] === 1 || search["postular"] === "1" || search["postular"] === true
+      ? { postular: true }
+      : {},
   loader: ({ params }) => {
     // El `notFound()` va acá y no en el componente: es el loader el que
     // decide el status HTTP de la respuesta. Tirarlo desde el body del
@@ -182,6 +187,16 @@ function AvisoPage() {
   const result = Route.useLoaderData();
   const openContact = useContactModal();
   const router = useRouter();
+  const { postular } = Route.useSearch();
+  const abrioFormulario = useRef(false);
+  const avisoCargado = result.ok ? result.aviso : null;
+  // Enlace directo al formulario: se abre una sola vez, solo si la búsqueda está disponible (si no, el loader ya
+  // devolvió el 404 «Esta búsqueda ya no está disponible»).
+  useEffect(() => {
+    if (!postular || !avisoCargado || abrioFormulario.current) return;
+    abrioFormulario.current = true;
+    openContact({ avisoId: avisoCargado.id, puesto: avisoCargado.nombre_posicion });
+  }, [postular, avisoCargado, openContact]);
   const navItems = c.nav.map((n) => (n.href.startsWith("#") ? { ...n, href: `/${n.href}` } : n));
   const nav = (
     <FloatingNav
@@ -323,7 +338,7 @@ function AvisoPage() {
                 {c.careers.positionCtaLabel}
               </button>
               <CopyLinkButton
-                url={`https://ar-itservices.com/aviso/${aviso.id}`}
+                url={`https://ar-itservices.com/aviso/${aviso.id}?postular=1`}
                 label={c.careers.copyLinkLabel}
                 doneLabel={c.careers.copyLinkDone}
                 failedLabel={c.careers.copyLinkFailed}
