@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { RequiredMark } from "./RequiredMark";
+import { CopyLinkBar, avisoUrl } from "./CopyLinkButton";
 import { PAISES_POSTULACION } from "@/lib/paises";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useServerFn } from "@tanstack/react-start";
@@ -164,6 +165,7 @@ function ContactModal({ options, onClose }: { options: OpenContactOptions; onClo
                     ? c.contact.generalHeading
                     : c.contact.heading}
             </h2>
+            {locked && options.avisoId && <CopyLinkBar url={avisoUrl(options.avisoId)} />}
             {!locked &&
               (() => {
                 const sub =
