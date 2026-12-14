@@ -248,7 +248,13 @@ async function enviarMailARrhh(data: ContactFormData): Promise<void> {
     throw new Error("Falta configurar RESEND_API_KEY en las variables de entorno del servidor.");
   }
 
-  const to = RECIPIENTS[data.contactType] ?? "arconsultores@arconsultores.com.ar";
+  // En homologación se define CONTACTO_EMAIL_DESTINO y todos los mails llegan a esa casilla en vez de a RRHH.
+  // En producción no se define y cada tipo de contacto va a su destinatario.
+  const forzado = process.env["CONTACTO_EMAIL_DESTINO"]?.trim();
+  const to =
+    forzado && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(forzado)
+      ? forzado
+      : (RECIPIENTS[data.contactType] ?? "arconsultores@arconsultores.com.ar");
   const attachments = [];
   if (data.cv) {
     const buffer = Buffer.from(await data.cv.arrayBuffer());
