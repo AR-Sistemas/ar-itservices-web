@@ -1,5 +1,6 @@
 /**
- * Email de respaldo de una postulación (se manda a RRHH solo cuando AR Recruiting no pudo recibirla).
+ * Email de una postulación del sitio: se manda SIEMPRE a RRHH (rrhh@arconsultores.com.ar), llegue o no el envío a
+ * AR Recruiting, y no dice nada del estado de ese envío.
  *
  * Pensado para leerse en diez segundos: qué puesto, quién es, cómo contactarlo y qué hacer. Es HTML con tablas y
  * estilos inline (lo que soportan los clientes de correo, Outlook incluido) más una versión de texto plano.
@@ -60,9 +61,7 @@ export function asuntoPostulacion(d: PostulacionEmailDatos): string {
   const quien = nombreCompleto(d) || "sin nombre";
   const que = d.puesto || "postulación espontánea";
   // Sin saltos de línea: el asunto sale de datos escritos por el visitante.
-  return `Postulación (sin cargar en AR Recruiting): ${quien} · ${que}`
-    .replace(/[\r\n]+/g, " ")
-    .slice(0, 200);
+  return `Nueva postulación: ${quien} · ${que}`.replace(/[\r\n]+/g, " ").slice(0, 200);
 }
 
 export function textoPostulacion(d: PostulacionEmailDatos): string {
@@ -70,7 +69,7 @@ export function textoPostulacion(d: PostulacionEmailDatos): string {
     ? `Búsqueda (aviso): ${d.puesto || "—"} · https://ar-itservices.com/aviso/${encodeURIComponent(d.avisoId)}`
     : `Envío espontáneo (Trabajá con nosotros) · Puesto de interés: ${d.puesto || "—"}`;
   return [
-    "AR Recruiting no estaba disponible: esta postulación NO quedó cargada. Cargala a mano.",
+    "NUEVA POSTULACIÓN",
     "",
     origen,
     "",
@@ -130,7 +129,7 @@ export function htmlPostulacion(d: PostulacionEmailDatos): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f6;padding:24px 12px;">
 <tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;">
-<tr><td style="background:${BRAND_RED};padding:14px 24px;font:700 13px ${FONT};color:#ffffff;letter-spacing:0.04em;">NUEVA POSTULACIÓN · SIN CARGAR EN AR RECRUITING</td></tr>
+<tr><td style="background:${BRAND_RED};padding:14px 24px;font:700 13px ${FONT};color:#ffffff;letter-spacing:0.04em;">${d.avisoId ? "NUEVA POSTULACIÓN A UNA BÚSQUEDA" : "NUEVA POSTULACIÓN ESPONTÁNEA"}</td></tr>
 <tr><td style="padding:24px 24px 8px 24px;">
 <h1 style="margin:0 0 6px 0;font:700 22px ${FONT};color:${INK};">${escapar(nombre)}</h1>
 <p style="margin:0;font:14px ${FONT};color:${MUTED};">${origen}</p>
@@ -140,9 +139,7 @@ export function htmlPostulacion(d: PostulacionEmailDatos): string {
 <p style="margin:12px 0 4px 0;font:600 13px ${FONT};color:${MUTED};">Mensaje</p>
 <p style="margin:0;font:14px/1.5 ${FONT};color:${INK};white-space:pre-wrap;">${escapar(d.mensaje || "(sin mensaje)")}</p>
 </td></tr>
-<tr><td style="padding:20px 24px 24px 24px;">
-<p style="margin:0;padding:12px 14px;background:#fff4f4;border-left:3px solid ${BRAND_RED};font:13px/1.5 ${FONT};color:${INK};">AR Recruiting no estaba disponible cuando llegó este envío, por eso llega por email. Cargá al candidato a mano en AR Recruiting.</p>
-</td></tr>
+<tr><td style="padding:0 24px 24px 24px;font-size:0;line-height:0;">&nbsp;</td></tr>
 </table>
 </td></tr></table>
 </body></html>`;

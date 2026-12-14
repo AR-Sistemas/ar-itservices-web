@@ -196,10 +196,13 @@ export const sendContactEmail = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     // Cada visitante tiene un tope de envíos por hora y por día (aunque el formulario sea de un tipo distinto).
+    // Si no se puede leer la IP no hay a quién atribuirlo: un cupo común «sin-ip» bloquearía a personas distintas
+    // a partir del noveno envío, así que en ese caso no se aplica (quedan el honeypot y los topes de AR Recruiting).
     const ip = clienteIp();
-    const clave = ip ?? "sin-ip";
-    for (const limitador of [limitePorHora, limitePorDia]) {
-      if (!limitador.consumir(clave).ok) throw new Error("demasiados_envios");
+    if (ip) {
+      for (const limitador of [limitePorHora, limitePorDia]) {
+        if (!limitador.consumir(ip).ok) throw new Error("demasiados_envios");
+      }
     }
 
     // Se responde éxito sin enviar nada — no le damos pistas al bot de que
@@ -208,65 +211,95 @@ export const sendContactEmail = createServerFn({ method: "POST" })
       return { ok: true as const };
     }
 
-    // Postulaciones: van a AR Recruiting (candidato + CV + postulación, sin duplicados). El mail a RRHH queda
-    // como respaldo solo si AR Recruiting no está disponible, para no perder la postulación.
+    // Postulaciones: se cargan en AR Recruiting (candidato + CV + postulación, sin duplicados) Y el mail a RRHH sale
+    // siempre, aunque AR Recruiting responda bien o esté caído. Si el hub rechaza el envío (datos inválidos, búsqueda
+    // cerrada o límite) la persona ve el error y NO se manda el mail: tendría que reenviar y llegarían dos.
+    let cargadoEnHub = false;
     if (data.contactType === "postulante" && data.original) {
       const envio = await enviarPostulacionAlHub(data.original, ip);
-      if (envio.ok) return { ok: true as const };
-      if (envio.motivo === "aviso_no_disponible") throw new Error("aviso_no_disponible");
-      if (envio.motivo === "limite") throw new Error("demasiados_envios");
-      if (envio.motivo === "invalido") throw new Error("postulacion_invalida");
-      // motivo === "no_disponible": se sigue con el mail de respaldo.
+      if (!envio.ok) {
+        if (envio.motivo === "aviso_no_disponible") throw new Error("aviso_no_disponible");
+        if (envio.motivo === "limite") throw new Error("demasiados_envios");
+        if (envio.motivo === "invalido") throw new Error("postulacion_invalida");
+        // motivo === "no_disponible": igual sale el mail, que entonces es lo único que queda.
+      }
+      cargadoEnHub = envio.ok;
     }
 
-    const apiKey = process.env["RESEND_API_KEY"];
-    if (!apiKey) {
-      throw new Error("Falta configurar RESEND_API_KEY en las variables de entorno del servidor.");
-    }
-
-    const to = RECIPIENTS[data.contactType] ?? "arconsultores@arconsultores.com.ar";
-    const attachments = [];
-    if (data.cv) {
-      const buffer = Buffer.from(await data.cv.arrayBuffer());
-      attachments.push({ filename: data.cv.name, content: buffer });
-    }
-
-    // Postulaciones: formato propio, legible de un vistazo. Los demás tipos de consulta no cambian.
-    const campo = (k: string) => String(data.original?.get(k) ?? "").trim();
-    const postulacion: PostulacionEmailDatos | null =
-      data.contactType === "postulante" && data.original
-        ? {
-            nombre: data.nombre,
-            apellido: campo("apellido"),
-            email: data.email,
-            telefono: data.telefono,
-            puesto: data.puesto,
-            mensaje: data.mensaje,
-            pais: campo("pais"),
-            provincia: campo("provincia"),
-            localidad: campo("localidad"),
-            linkedin: campo("linkedin"),
-            avisoId: data.avisoId,
-            cvNombre: data.cv?.name ?? null,
-          }
-        : null;
-
-    const resend = new Resend(apiKey);
-    const { error } = await resend.emails.send({
-      from: FROM_ADDRESS,
-      to,
-      ...(data.email ? { replyTo: data.email } : {}),
-      subject: postulacion
-        ? asuntoPostulacion(postulacion)
-        : `Nuevo contacto (${data.contactType}) | ${data.nombre || "sin nombre"}`,
-      text: postulacion ? textoPostulacion(postulacion) : buildBody(data),
-      ...(postulacion ? { html: htmlPostulacion(postulacion) } : {}),
-      ...(attachments.length ? { attachments } : {}),
-    });
-
-    if (error) {
-      throw new Error(error.message);
+    try {
+      await enviarMailARrhh(data);
+    } catch (error) {
+      // Con la postulación ya cargada en AR Recruiting no se le muestra un error a la persona (no se perdió nada y
+      // reintentar duplicaría); queda registrado para que se vea. Si no quedó en ningún lado, sí es un error.
+      if (!cargadoEnHub) throw error;
+      console.error("[contacto] no se pudo mandar el mail de la postulación a RRHH", error);
     }
 
     return { ok: true as const };
   });
+
+const REINTENTOS_MAIL = 3;
+const ESPERA_REINTENTO_MS = 1_500;
+
+/** Manda el mail de contacto/postulación por Resend, con reintentos: un error pasajero no debe perder un mail. */
+async function enviarMailARrhh(data: ContactFormData): Promise<void> {
+  const apiKey = process.env["RESEND_API_KEY"];
+  if (!apiKey) {
+    throw new Error("Falta configurar RESEND_API_KEY en las variables de entorno del servidor.");
+  }
+
+  const to = RECIPIENTS[data.contactType] ?? "arconsultores@arconsultores.com.ar";
+  const attachments = [];
+  if (data.cv) {
+    const buffer = Buffer.from(await data.cv.arrayBuffer());
+    attachments.push({ filename: data.cv.name, content: buffer });
+  }
+
+  // Postulaciones: formato propio, legible de un vistazo. Los demás tipos de consulta no cambian.
+  const campo = (k: string) => String(data.original?.get(k) ?? "").trim();
+  const postulacion: PostulacionEmailDatos | null =
+    data.contactType === "postulante" && data.original
+      ? {
+          nombre: data.nombre,
+          apellido: campo("apellido"),
+          email: data.email,
+          telefono: data.telefono,
+          puesto: data.puesto,
+          mensaje: data.mensaje,
+          pais: campo("pais"),
+          provincia: campo("provincia"),
+          localidad: campo("localidad"),
+          linkedin: campo("linkedin"),
+          avisoId: data.avisoId,
+          cvNombre: data.cv?.name ?? null,
+        }
+      : null;
+
+  const resend = new Resend(apiKey);
+  const mensaje = {
+    from: FROM_ADDRESS,
+    to,
+    ...(data.email ? { replyTo: data.email } : {}),
+    subject: postulacion
+      ? asuntoPostulacion(postulacion)
+      : `Nuevo contacto (${data.contactType}) | ${data.nombre || "sin nombre"}`,
+    text: postulacion ? textoPostulacion(postulacion) : buildBody(data),
+    ...(postulacion ? { html: htmlPostulacion(postulacion) } : {}),
+    ...(attachments.length ? { attachments } : {}),
+  };
+
+  let ultimoError = "No se pudo enviar el mail.";
+  for (let intento = 1; intento <= REINTENTOS_MAIL; intento++) {
+    try {
+      const { error } = await resend.emails.send(mensaje);
+      if (!error) return;
+      ultimoError = error.message;
+    } catch (error) {
+      ultimoError = error instanceof Error ? error.message : String(error);
+    }
+    if (intento < REINTENTOS_MAIL) {
+      await new Promise((r) => setTimeout(r, ESPERA_REINTENTO_MS * intento));
+    }
+  }
+  throw new Error(ultimoError);
+}
