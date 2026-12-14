@@ -8,7 +8,7 @@ import {
   type AvisoDetalle,
 } from "@/lib/avisos.server";
 import { AnimatedContent } from "@/components/site/AnimatedContent";
-import { useState } from "react";
+import { CopyLinkButton, avisoUrl } from "@/components/site/CopyLinkButton";
 import { useContactModal } from "@/components/site/ContactModal";
 import { FloatingNav } from "@/components/site/FloatingNav";
 import { IsoBadge } from "@/components/site/IsoBadge";
@@ -135,44 +135,6 @@ function AvisoNoDisponible() {
         </Link>
       </div>
     </main>
-  );
-}
-
-/** Copia el enlace directo al aviso (para compartirlo, por ejemplo en LinkedIn). */
-function CopyLinkButton({
-  url,
-  label,
-  doneLabel,
-  failedLabel,
-}: {
-  url: string;
-  label: string;
-  doneLabel: string;
-  failedLabel: string;
-}) {
-  const [estado, setEstado] = useState<"idle" | "ok" | "error">("idle");
-  const copiar = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setEstado("ok");
-    } catch {
-      setEstado("error");
-    }
-    window.setTimeout(() => setEstado("idle"), 3000);
-  };
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => void copiar()}
-        className="inline-flex cursor-pointer rounded-full border border-white/15 px-6 py-3.5 text-sm font-semibold text-foreground transition-colors hover:border-white/30"
-      >
-        {label}
-      </button>
-      <span role="status" aria-live="polite" className="text-xs text-muted-foreground">
-        {estado === "ok" ? doneLabel : estado === "error" ? failedLabel : ""}
-      </span>
-    </>
   );
 }
 
@@ -322,12 +284,7 @@ function AvisoPage() {
               >
                 {c.careers.positionCtaLabel}
               </button>
-              <CopyLinkButton
-                url={`https://ar-itservices.com/aviso/${aviso.id}`}
-                label={c.careers.copyLinkLabel}
-                doneLabel={c.careers.copyLinkDone}
-                failedLabel={c.careers.copyLinkFailed}
-              />
+              <CopyLinkButton url={avisoUrl(aviso.id)} />
             </div>
           </AnimatedContent>
 
