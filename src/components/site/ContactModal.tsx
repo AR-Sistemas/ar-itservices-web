@@ -426,6 +426,7 @@ function ContactModal({ options, onClose }: { options: OpenContactOptions; onClo
                         name="puesto"
                         type="text"
                         required
+                        defaultValue={options.puesto}
                         maxLength={160}
                         placeholder={
                           es ? "Ej.: Desarrollador/a Full Stack" : "e.g. Full Stack Developer"
