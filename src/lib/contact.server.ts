@@ -245,7 +245,9 @@ const ESPERA_REINTENTO_MS = 1_500;
 async function enviarMailARrhh(data: ContactFormData): Promise<void> {
   const apiKey = process.env["RESEND_API_KEY"];
   if (!apiKey) {
-    throw new Error("Falta configurar RESEND_API_KEY en las variables de entorno del servidor.");
+    // El detalle queda en el log del servidor; al navegador solo llega un código fijo.
+    console.error("[contacto] falta configurar RESEND_API_KEY");
+    throw new Error("envio_fallido");
   }
 
   // En homologación se define CONTACTO_EMAIL_DESTINO y todos los mails llegan a esa casilla en vez de a RRHH.
@@ -307,5 +309,7 @@ async function enviarMailARrhh(data: ContactFormData): Promise<void> {
       await new Promise((r) => setTimeout(r, ESPERA_REINTENTO_MS * intento));
     }
   }
-  throw new Error(ultimoError);
+  // El texto de Resend (dominio, claves, límites) es interno: se registra, no se muestra.
+  console.error("[contacto] el proveedor de mail rechazó el envío:", ultimoError);
+  throw new Error("envio_fallido");
 }
