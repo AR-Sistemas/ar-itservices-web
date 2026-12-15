@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { sendContactEmail } from "@/lib/contact.server";
 import { useLang } from "@/i18n/language";
 import { getContent } from "@/i18n/content";
+import { mensajeDeCamposFaltantes } from "@/lib/contact-errores";
 
 export type ContactType = "empresa" | "postulante" | "consulta";
 
@@ -109,13 +110,14 @@ function ContactModal({ options, onClose }: { options: OpenContactOptions; onClo
         setSending(false);
         const code = err instanceof Error ? err.message : "";
         toast.error(
-          code === "aviso_no_disponible"
-            ? c.contact.applicationErrors.unavailable
-            : code === "demasiados_envios"
-              ? c.contact.applicationErrors.tooMany
-              : code === "postulacion_invalida"
-                ? c.contact.applicationErrors.invalid
-                : c.contact.error,
+          mensajeDeCamposFaltantes(err, es) ??
+            (code === "aviso_no_disponible"
+              ? c.contact.applicationErrors.unavailable
+              : code === "demasiados_envios"
+                ? c.contact.applicationErrors.tooMany
+                : code === "postulacion_invalida"
+                  ? c.contact.applicationErrors.invalid
+                  : c.contact.error),
         );
       });
   };

@@ -55,6 +55,7 @@ import prittyLogo from "@/assets/clients/Pritty.png";
 import tipsLogo from "@/assets/clients/Tips-canva.png";
 import vitopelLogo from "@/assets/clients/7-clients-vitopel-uai-516x234.png";
 import klocknerLogo from "@/assets/clients/13-clients-klockner-uai-516x234.png";
+import { mensajeDeCamposFaltantes } from "@/lib/contact-errores";
 
 export const Route = createFileRoute("/")({
   loader: () => getPublicEditorial(),
@@ -640,7 +641,7 @@ function Home() {
                     .catch((err) => {
                       console.error(err);
                       setSendState("error");
-                      toast.error(c.contact.error);
+                      toast.error(mensajeDeCamposFaltantes(err, lang === "ES") ?? c.contact.error);
                     });
                 }}
               >
