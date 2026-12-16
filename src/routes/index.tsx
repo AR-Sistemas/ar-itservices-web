@@ -32,6 +32,7 @@ import { getContent, type SolutionProduct } from "@/i18n/content";
 import { EventBanner } from "@/components/site/EventBanner";
 import { getPublicEditorial } from "@/lib/editorial.server";
 import { getAviso } from "@/lib/avisos.server";
+import { useContactModal } from "@/components/site/ContactModal";
 import { isIntermedio } from "@/lib/site-mode";
 import claroLogo from "@/assets/clients/claro.png";
 import naranjaLogo from "@/assets/clients/naranja.png";
@@ -54,6 +55,7 @@ import prittyLogo from "@/assets/clients/Pritty.png";
 import tipsLogo from "@/assets/clients/Tips-canva.png";
 import vitopelLogo from "@/assets/clients/7-clients-vitopel-uai-516x234.png";
 import klocknerLogo from "@/assets/clients/13-clients-klockner-uai-516x234.png";
+import { mensajeDeCamposFaltantes } from "@/lib/contact-errores";
 
 export const Route = createFileRoute("/")({
   loader: () => getPublicEditorial(),
@@ -133,6 +135,8 @@ function Home() {
   const c = getContent(lang);
   const [sendState, setSendState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const sendContact = useServerFn(sendContactEmail);
+  // Postularse se hace siempre en el modal: pide apellido, país y consentimiento, que el envío exige.
+  const openContact = useContactModal();
   const [contactType, setContactType] = useState<ContactType>("empresa");
   const [selectedPosition, setSelectedPosition] = useState("");
   // Id del aviso del feed de AR Recruiting (cuando se postula con ?aviso=).
@@ -156,7 +160,7 @@ function Home() {
     const params = new URLSearchParams(window.location.search);
     const puesto = params.get("puesto");
     if (puesto) {
-      setContactType("postulante");
+      openContact({ type: "postulante", puesto });
       setSelectedPosition(puesto);
     }
     const prod = params.get("producto");
@@ -181,9 +185,13 @@ function Home() {
     const requestedId = new URLSearchParams(window.location.search).get("aviso");
     if (!requestedId) return;
     let cancelled = false;
-    setContactType("postulante");
     void getAviso({ data: requestedId }).then((result) => {
       if (cancelled || !result.ok) return;
+      openContact({
+        type: "postulante",
+        avisoId: result.aviso.id,
+        puesto: result.aviso.nombre_posicion,
+      });
       setAvisoId(result.aviso.id);
       setSelectedPosition(result.aviso.nombre_posicion);
       // Mensaje prellenado: el candidato ve qué va a enviar antes de tocar
@@ -593,7 +601,11 @@ function Home() {
                   <button
                     key={value}
                     type="button"
-                    onClick={() => setContactType(value)}
+                    onClick={() =>
+                      value === "postulante"
+                        ? openContact({ type: "postulante" })
+                        : setContactType(value)
+                    }
                     className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
                       contactType === value
                         ? "bg-primary text-primary-foreground"
@@ -629,7 +641,7 @@ function Home() {
                     .catch((err) => {
                       console.error(err);
                       setSendState("error");
-                      toast.error(c.contact.error);
+                      toast.error(mensajeDeCamposFaltantes(err, lang === "ES") ?? c.contact.error);
                     });
                 }}
               >

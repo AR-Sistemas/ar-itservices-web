@@ -8,7 +8,8 @@ import {
   type AvisoDetalle,
 } from "@/lib/avisos.server";
 import { AnimatedContent } from "@/components/site/AnimatedContent";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CopyLinkButton, avisoUrl } from "@/components/site/CopyLinkButton";
 import { useContactModal } from "@/components/site/ContactModal";
 import { FloatingNav } from "@/components/site/FloatingNav";
 import { IsoBadge } from "@/components/site/IsoBadge";
@@ -68,6 +69,11 @@ function jobPosting(aviso: AvisoDetalle, url: string) {
 }
 
 export const Route = createFileRoute("/aviso/$avisoId")({
+  // `?postular=1` es el enlace para compartir (LinkedIn, etc.): abre el aviso con el formulario ya desplegado.
+  validateSearch: (search: Record<string, unknown>): { postular?: true } =>
+    search["postular"] === 1 || search["postular"] === "1" || search["postular"] === true
+      ? { postular: true }
+      : {},
   loader: ({ params }) => {
     // El `notFound()` va acá y no en el componente: es el loader el que
     // decide el status HTTP de la respuesta. Tirarlo desde el body del
@@ -114,7 +120,29 @@ export const Route = createFileRoute("/aviso/$avisoId")({
     };
   },
   component: AvisoPage,
+  notFoundComponent: AvisoNoDisponible,
 });
+
+/** Búsqueda inexistente, cubierta o cerrada: el 404 sigue siendo real (SEO), pero explica qué pasó en vez de la pantalla genérica. */
+function AvisoNoDisponible() {
+  const { lang } = useLang();
+  const c = getContent(lang);
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-background px-5">
+      <meta name="robots" content="noindex" />
+      <div className="max-w-md text-center">
+        <h1 className="text-2xl font-bold tracking-tight">{c.careers.unavailableHeading}</h1>
+        <p className="mt-3 text-sm text-muted-foreground">{c.careers.unavailableBody}</p>
+        <Link
+          to="/trabaja-con-nosotros"
+          className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+        >
+          {c.careers.unavailableCta}
+        </Link>
+      </div>
+    </main>
+  );
+}
 
 function AvisoPage() {
   const { lang, setLang } = useLang();
@@ -122,6 +150,16 @@ function AvisoPage() {
   const result = Route.useLoaderData();
   const openContact = useContactModal();
   const router = useRouter();
+  const { postular } = Route.useSearch();
+  const abrioFormulario = useRef(false);
+  const avisoCargado = result.ok ? result.aviso : null;
+  // Enlace directo al formulario: se abre una sola vez, solo si la búsqueda está disponible (si no, el loader ya
+  // devolvió el 404 «Esta búsqueda ya no está disponible»).
+  useEffect(() => {
+    if (!postular || !avisoCargado || abrioFormulario.current) return;
+    abrioFormulario.current = true;
+    openContact({ avisoId: avisoCargado.id, puesto: avisoCargado.nombre_posicion });
+  }, [postular, avisoCargado, openContact]);
   const navItems = c.nav.map((n) => (n.href.startsWith("#") ? { ...n, href: `/${n.href}` } : n));
   const nav = (
     <FloatingNav
@@ -254,7 +292,7 @@ function AvisoPage() {
               </div>
             )}
 
-            <div className="mt-8">
+            <div className="mt-8 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => openContact({ avisoId: aviso.id, puesto: aviso.nombre_posicion })}
@@ -262,6 +300,7 @@ function AvisoPage() {
               >
                 {c.careers.positionCtaLabel}
               </button>
+              <CopyLinkButton url={avisoUrl(aviso.id)} />
             </div>
           </AnimatedContent>
 
